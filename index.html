@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>SOUL SERVICE S — Gapless Super Signals</title>
+  <style>
+    :root{
+      --bg:#0a0f1a;
+      --panel:#0f1b35;
+      --panel2:#0c1730;
+      --text:#eaf2ff;
+      --muted:#97a7c2;
+      --brand:#18e0ff;       /* Blue brand */
+      --odd:#49ff92;         /* Green odds */
+      --super:#00f56d;       /* Super tag green */
+      --btn:#18e0ff;         /* Blue button */
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh;
+      background:radial-gradient(1200px 700px at 15% 0%, #0f1430 0%, #0a0f1a 55%, #070b14 100%);
+      color:var(--text); font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      display:flex; align-items:center; justify-content:center; padding:28px;
+    }
+    .wrap{
+      width:min(880px, 94vw); border:1px solid #1c2440; border-radius:16px;
+      background:linear-gradient(180deg, rgba(18,22,42,.7), rgba(12,16,32,.7));
+      box-shadow:0 24px 60px rgba(0,0,0,.45), 0 0 0 6px rgba(24,224,255,.06);
+      backdrop-filter: blur(6px);
+    }
+    .header{
+      padding:18px 18px 8px; display:flex; align-items:center; justify-content:space-between;
+    }
+    .title{
+      font-size:22px; letter-spacing:.6px; margin:0;
+      color:var(--brand); text-shadow:0 0 14px rgba(24,224,255,.35);
+    }
+    .status{ font-size:13px; color:var(--muted); display:flex; gap:10px; align-items:center }
+    .pill{
+      font-size:11px; padding:6px 10px; border-radius:999px; border:1px solid rgba(24,224,255,.25);
+      background:rgba(24,224,255,.12); color:#9bdcff;
+    }
+    .grid{
+      display:grid; grid-template-columns: repeat(2, 1fr); gap:14px; padding:12px 16px 18px;
+    }
+    @media (max-width:520px){ .grid{ grid-template-columns: 1fr; } }
+    .card{
+      background:linear-gradient(180deg, var(--panel), var(--panel2));
+      border:1px solid #1f2a48; border-radius:16px; padding:16px;
+      box-shadow:0 8px 28px rgba(0,0,0,.35), inset 0 0 18px rgba(24,224,255,.06);
+      position:relative; overflow:hidden;
+    }
+    .label{ font-size:12px; color:var(--muted); letter-spacing:.3px }
+    .odd{
+      margin-top:6px; font-size:34px; font-weight:800; color:var(--odd);
+      text-shadow:0 0 18px rgba(73,255,146,.35);
+    }
+    .time{ margin-top:6px; font-size:14px; color:#cfe6ff }
+    .corner{
+      position:absolute; right:10px; top:10px; font-size:11px; padding:4px 8px; border-radius:999px;
+      color:#8fdcff; background:rgba(24,224,255,.12); border:1px solid rgba(24,224,255,.28);
+    }
+    .tag-super{
+      position:absolute; left:10px; top:10px; font-size:11px; padding:4px 8px; border-radius:999px;
+      color:var(--super); background:rgba(0,245,109,.14); border:1px solid rgba(0,245,109,.35);
+      box-shadow:0 0 14px rgba(0,245,109,.25);
+    }
+    .footer{
+      padding:12px 16px 18px; border-top:1px solid #162045; display:flex; align-items:center; justify-content:space-between;
+    }
+    .btn{
+      appearance:none; border:1px solid #2a325a; color:#001018;
+      background:linear-gradient(180deg, var(--btn), #0ca7c2);
+      padding:12px 18px; border-radius:999px; font-weight:700; letter-spacing:.4px; cursor:pointer;
+      box-shadow:0 14px 26px rgba(24,224,255,.35), 0 0 14px rgba(24,224,255,.4);
+      transition:.18s ease transform, .18s ease filter;
+    }
+    .btn:hover{ transform:translateY(-1px); filter:saturate(1.08) }
+    .btn[disabled]{ opacity:.6; cursor:not-allowed }
+    .hint{ font-size:12px; color:var(--muted) }
+    .monos{ font-family:ui-monospace, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1 class="title">SOUL SERVICE S</h1>
+      <div class="status">
+        <span><strong>Clock (LK):</strong> <span id="clock">--:--</span></span>
+        <span class="pill" id="streak">Streak: checking…</span>
+      </div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="footer">
+      <button class="btn" id="generate">GENERATE</button>
+      <div class="hint monos">Gapless • Real-time LK • Super signals only (ODD < 10) • No loss (WAL)</div>
+    </div>
+  </div>
+
+  <script>
+    // ---- Sri Lanka time helpers ----
+    const LK_TZ = 'Asia/Colombo';
+    function lkTimeString(d=new Date()){
+      return new Intl.DateTimeFormat('en-LK', {
+        hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:true, timeZone:LK_TZ
+      }).format(d);
+    }
+    function lkShort(d=new Date()){
+      return new Intl.DateTimeFormat('en-LK', {
+        hour:'2-digit', minute:'2-digit', hour12:true, timeZone:LK_TZ
+      }).format(d);
+    }
+
+    // ---- Strong randomness (crypto) ----
+    function rngUint32(){
+      const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]>>>0;
+    }
+    function rngFloat(){ return rngUint32()/4294967296; }
+    function shuffle(arr){
+      for(let i=arr.length-1;i>0;i--){
+        const j = Math.floor(rngFloat()*(i+1));
+        [arr[i],arr[j]] = [arr[j],arr[i]];
+      }
+      return arr;
+    }
+
+    // ---- WAL (no-loss) ----
+    const WAL_KEY = 'soul_service_s_wal_v2';
+    function walWrite(payload){
+      const sum = JSON.stringify(payload).length ^ 0xB7E5A1C3;
+      localStorage.setItem(WAL_KEY, JSON.stringify({ts:Date.now(), sum, payload}));
+    }
+    function walRead(){
+      try{
+        const raw = localStorage.getItem(WAL_KEY); if(!raw) return null;
+        const rec = JSON.parse(raw);
+        const ok = (JSON.stringify(rec.payload).length ^ 0xB7E5A1C3) === rec.sum;
+        return ok ? rec.payload : null;
+      }catch(e){ return null; }
+    }
+
+    // ---- Streak memory (client-side emulation) ----
+    // Keep last 20 "crash multipliers" to simulate streak gating.
+    // You can replace this with real server data.
+    const MEM_KEY = 'soul_service_s_crash_mem_v1';
+    function memLoad(){
+      try{ const d = JSON.parse(localStorage.getItem(MEM_KEY)); return Array.isArray(d)?d:[]; }catch(e){ return []; }
+    }
+    function memSave(a){ localStorage.setItem(MEM_KEY, JSON.stringify(a.slice(-20))); }
+
+    let crashMem = memLoad();
+    if(crashMem.length === 0){
+      // Seed memory with plausible values (mix of 1.2–5.0x)
+      for(let i=0;i<20;i++){
+        const v = +( (1.05 + rngFloat()*4.5).toFixed(2) );
+        crashMem.push(v);
+      }
+      memSave(crashMem);
+    }
+
+    // Update crash memory on each generate (simulating latest round resolution)
+    function pushCrashSample(){
+      const v = +( (1.00 + rngFloat()*5.5).toFixed(2) );
+      crashMem.push(v);
+      memSave(crashMem);
+    }
+
+    // ---- Streak gate (50%+ bias) ----
+    function streakGate(){
+      const last20 = crashMem.slice(-20);
+      const over180 = last20.filter(v=>v>=1.80).length;        // green metric
+      const last3min = crashMem.slice(-3).every(v=>v>=1.10);   // avoid tiny instant crashes
+      const last5over2 = crashMem.slice(-5).filter(v=>v>=2.00).length >= 2;
+
+      // Time window bonus (Sri Lanka evenings)
+      const now = new Date();
+      const lkHour = Number(new Intl.DateTimeFormat('en-LK',{hour:'2-digit',hour12:false,timeZone:LK_TZ}).format(now));
+      const inPeak = (lkHour >= 20 && lkHour <= 23); // 8pm–11pm local
+
+      const pass = (over180 >= 10) && last3min && last5over2;
+      const bias = pass && inPeak;
+
+      return { pass, inPeak, over180, last3min, last5over2, bias };
+    }
+
+    // ---- Signal generation (gapless, Super-only) ----
+    let lastBucketKey = null;
+    function makeSuperOdds(count=4){
+      // Odds strictly < 10
+      const makeSuper = () => +( (3.00 + rngFloat()*6.99).toFixed(2) ); // 3.00–9.99
+      const odds = Array.from({length:count}, makeSuper);
+      // Bucket signature to avoid identical arrangement back-to-back (S only still varied by quartiles)
+      const bucket = odds.map(o=>{
+        if(o<5) return 'S1';
+        if(o<7.5) return 'S2';
+        return 'S3';
+      }).join('-');
+      if(bucket === lastBucketKey){
+        return makeSuperOdds(count);
+      }
+      lastBucketKey = bucket;
+      return shuffle(odds);
+    }
+
+    function generateSignals(){
+      // Gate by streak; if not pass, still gapless: we show "Wait" cards with next real-time timestamps
+      const gate = streakGate();
+      const now = new Date();
+
+      const sets = [];
+      if(gate.pass){
+        const odds = makeSuperOdds(4);
+        for(let i=0;i<4;i++){
+          const t = new Date(now.getTime() + i*60*1000); // real-time progressive labels; decision is gapless
+          sets.push({
+            set:i+1,
+            odd:odds[i],
+            time: lkShort(t),
+            super:true,
+            state: gate.bias ? 'Best' : 'Good'
+          });
+        }
+      }else{
+        // Show "Wait" styled Super placeholders (still <10 for consistency), indicating gate not met
+        const odds = makeSuperOdds(4);
+        for(let i=0;i<4;i++){
+          const t = new Date(now.getTime() + i*60*1000);
+          sets.push({
+            set:i+1,
+            odd:odds[i],
+            time: lkShort(t),
+            super:true,
+            state:'Wait'
+          });
+        }
+      }
+
+      return { sets, gate };
+    }
+
+    // ---- UI ----
+    const grid = document.getElementById('grid');
+    const btn  = document.getElementById('generate');
+    const clockEl = document.getElementById('clock');
+    const streakEl = document.getElementById('streak');
+
+    function render(payload){
+      const { sets, gate } = payload;
+
+      // Status pill
+      const msg = `Over1.80: ${gate.over180}/20 • Last3 ≥1.10: ${gate.last3min?'✓':'✗'} • Last5 ≥2.00: ${gate.last5over2?'✓':'✗'} • Peak: ${gate.inPeak?'✓':'–'} • Gate: ${gate.pass?'OPEN':'CLOSED'}`;
+      streakEl.textContent = msg;
+
+      // Grid
+      grid.innerHTML = '';
+      sets.forEach(item=>{
+        const card = document.createElement('div');
+        card.className = 'card';
+        const label = item.state === 'Best' ? 'Super • Best' : (item.state === 'Good' ? 'Super' : 'Super • Wait');
+        card.innerHTML = `
+          <span class="tag-super">${label}</span>
+          <span class="corner">Set ${item.set}</span>
+          <div class="label">ODD</div>
+          <div class="odd">${item.odd.toFixed(2)}</div>
+          <div class="time">${item.time}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function updateClock(){ clockEl.textContent = lkTimeString(); }
+
+    // Gapless: click → generate immediately; WAL ensures no loss
+    let lock = false;
+    btn.addEventListener('click', ()=>{
+      if(lock) return;
+      lock = true;
+      const payload = generateSignals();
+      walWrite(payload);
+      render(payload);
+      pushCrashSample(); // simulate latest crash result arriving
+      setTimeout(()=>{ lock=false; }, 350); // UI debounce only
+    });
+
+    // Init clock
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Recover last signals (no loss)
+    const last = walRead();
+    if(last){ render(last); } else {
+      const initial = generateSignals(); walWrite(initial); render(initial);
+    }
+  </script>
+</body>
+</html>
